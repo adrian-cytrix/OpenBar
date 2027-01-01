@@ -650,6 +650,51 @@ func TestBangladesh(t *testing.T) {
 	}
 }
 
+// Manila's exchange has days alone too, in its own section and exchange
+// filter, and its shares are found by code and by name.
+func TestPhilippines(t *testing.T) {
+	t.Cleanup(func() { lang.Set("") })
+	for _, c := range []struct {
+		lang string
+		want []string
+	}{
+		{"", []string{"菲律宾证券交易所 · PHP", "日线行情", "菲股", " 菲律宾 PSEi 指数"}},
+		{"en", []string{"Philippine Stock Exchange · PHP", "Daily data", "Philippines", " PSEi Index"}},
+	} {
+		lang.Set(c.lang)
+		a := yahooApp("PSE:NIKL", "1d", 86_400_000)
+		a.set.Watch = []string{"PSE:NIKL", "PSE:PSEI"}
+		for _, s := range a.set.Watch {
+			a.quotes[s] = market.Ticker{Symbol: s, Open: 100, Last: 101}
+		}
+		tt := newTester(a, true)
+		for _, want := range c.want {
+			if !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.Contains(s, want) }) {
+				t.Errorf("%q: no %q in %q", c.lang, want, tt.Texts())
+			}
+		}
+		for _, iv := range a.chartIntervals() {
+			if m, ok := market.ParseInterval(iv.key); !ok || m.Intraday() {
+				t.Errorf("%s offered", iv.key)
+			}
+		}
+		shot(t, tt, "pse-"+c.lang)
+	}
+	lang.Set("")
+	a := testApp()
+	if got := fmt.Sprintf("%T", a.feedOf("PSE:NIKL")); got != "market.PSE" {
+		t.Errorf("from %s", got)
+	}
+	if a.open("PSE:NIKL", "1h"); a.interval != "1d" {
+		t.Errorf("opened in hours: shows %s", a.interval)
+	}
+	for q, want := range map[string]string{"nikl": "PSE:NIKL", "nickel asia": "PSE:NIKL", "jollibee": "PSE:JFC", "psei": "PSE:PSEI", "菲律宾": "PSE:PSEI"} {
+		if hits := a.findings(q, 8); !slices.ContainsFunc(hits, func(h market.Ticker) bool { return h.Symbol == want }) {
+			t.Errorf("%s: %v", q, hits)
+		}
+	}
+}
+
 // Taiwan's shares and the TAIEX have a section, their exchange's name and
 // lists of their own, found by code and by name as Taiwan or the mainland
 // writes it, before other markets' same codes.

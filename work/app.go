@@ -63,6 +63,7 @@ type application struct {
 	tdw       market.Tadawul    // the Saudi Exchange's shares and TASI, from CNBC
 	caps      market.CryptoCap  // the coins' market caps, from CoinMarketCap
 	dse       market.DSE        // Dhaka's shares and indices, from DSE Intelligence
+	pse       market.PSE        // Manila's shares and the PSEi, from DragonFi
 	postModel func(func())      // dispatch on the main thread without requesting a window frame
 	post      func(func())      // runs fn on the main thread
 	spawn     func(func())      // starts background work; the tests drop it
@@ -439,6 +440,7 @@ func newApplication(set settings, file string, bin market.Binance, post func(fun
 		twelve: market.TwelveData{HTTP: bin.HTTP, Key: set.TwelveData.key()},
 		dps:    market.PSX{HTTP: bin.HTTP},
 		dse:    market.DSE{HTTP: bin.HTTP},
+		pse:    market.PSE{HTTP: bin.HTTP},
 		caps:   market.CryptoCap{HTTP: bin.HTTP},
 		iss:    market.MOEX{HTTP: bin.HTTP},
 		tw:     market.Taiwan{},
@@ -1527,7 +1529,7 @@ func (a *application) foundFor(query string) *foundCache {
 			in.Alias = q // found by the ticker as it was written
 			local = slices.Concat(local, []market.Instrument{in})
 		}
-		hits := searchAll(q, pairs, slices.Concat(local, a.oandaList, a.bqList, a.exnessList, a.mt5List, a.history().Markets(), a.taiwan.list, a.nse.list, a.psx.list, a.moex.list, a.saudi.list, market.Dhaka), a.stocksFor(q), a.zhFound[q], math.MaxInt)
+		hits := searchAll(q, pairs, slices.Concat(local, a.oandaList, a.bqList, a.exnessList, a.mt5List, a.history().Markets(), a.taiwan.list, a.nse.list, a.psx.list, a.moex.list, a.saudi.list, market.Dhaka, market.Manila), a.stocksFor(q), a.zhFound[q], math.MaxInt)
 		if typed != q { // 台積電, as Taipei lists it, before New York's
 			slices.SortStableFunc(hits, func(x, y market.Ticker) int { return a.taiwanNamed(y.Symbol, typed) - a.taiwanNamed(x.Symbol, typed) })
 		}
@@ -2017,6 +2019,8 @@ func (a *application) feedOf(sym string) market.Feed {
 		return a.tdw
 	case market.IsDSE(sym):
 		return a.dse
+	case market.IsPSE(sym):
+		return a.pse
 	case market.IsCryptoCap(sym):
 		return a.caps
 	}
@@ -2146,6 +2150,8 @@ func byFeed(names []string) (groups [][]string) {
 			return "tadawul"
 		case market.IsDSE(n):
 			return "dse"
+		case market.IsPSE(n):
+			return "pse"
 		case market.IsCryptoCap(n):
 			return "cryptocap"
 		}

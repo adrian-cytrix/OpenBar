@@ -258,6 +258,53 @@ func TestMarketMapFallsBackToEastmoney(t *testing.T) {
 	}
 }
 
+// The Philippine board is TradingView's alone: Eastmoney, which lacks it, is
+// not asked. Its map has the day's gainers and losers, a tile opens the
+// share's days, and a price of centavos keeps its decimals.
+func TestMarketMapPhilippines(t *testing.T) {
+	down := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if down || r.URL.Path != "/philippines/scan" {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		fmt.Fprint(w, `{"data":[
+			{"s":"PSE:ICT","d":["ICT","International Container Terminal Services, Inc.","","Transportation",800.5,1.33,1.6e12,1.05e9,1.3e6,9e8,22.7,14.5,41.3]},
+			{"s":"PSE:SM","d":["SM","SM Investments Corporation","","Retail Trade",628,-0.95,7.6e11,2.8e8,4.5e5,5.6e8,7.9,1.1,-10.2]},
+			{"s":"PSE:RLT","d":["RLT","Philippine Realty & Holdings Corporation","","Finance",0.093,16.25,5e11,1e6,1e7,3e9,4,0.3,2]}]}`)
+	}))
+	defer srv.Close()
+	a, _ := marketMapApp(t)
+	a.tv = market.TVScan{HTTP: srv.Client(), Base: srv.URL}
+	a.mkt.fetch = a.fetchBoard
+	a.set.Market.Board = "ph"
+	tt := newTester(a, true)
+	a.openMarketMap()
+	tt.Frame()
+	if len(a.mkt.Rows) != 3 || !tt.HasText("菲股") {
+		t.Fatalf("%d shares, %q", len(a.mkt.Rows), a.mkt.Err)
+	}
+	shot(t, tt, "market-map-ph")
+	if got := stockPrice(a.mkt.Rows[2]); got != "0.093" {
+		t.Errorf("a share of centavos reads %s", got)
+	}
+	a.setMarketPrefs(func(p *mktPrefs) { p.SortCol = "change" })
+	if got := a.mktShown(); got[0].Code != "RLT" || got[2].Code != "SM" {
+		t.Errorf("by the move %+v", got)
+	}
+	tt.Frame()
+	x, y := mktPoint(t, tt, a, "PSE:ICT", "")
+	tt.ClickAt(testPoint(x, y))
+	tt.Frame()
+	if a.mkt.Open || a.symbol != "PSE:ICT" || a.interval != "1d" {
+		t.Errorf("clicking ICT: open %v, %s %s", a.mkt.Open, a.symbol, a.interval)
+	}
+	down = true
+	if _, err := a.fetchBoard(t.Context(), "ph"); err == nil || strings.Contains(err.Error(), "eastmoney") {
+		t.Errorf("TradingView down: %v", err)
+	}
+}
+
 // A logo that comes after the map is drawn shows without the pointer
 // moving: here a magenta disc, kept on disk, on Apple's tile.
 func TestMarketMapLogoArrives(t *testing.T) {

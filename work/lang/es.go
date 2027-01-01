@@ -991,6 +991,7 @@ var es = map[string]string{
 	"孟加拉 DS30 指数":    "Índice DS30",
 	"孟加拉 DSEX 指数":    "Índice DSEX",
 	"孟加拉股":           "Bangladés",
+	"菲股":             "Filipinas",
 	"对二甲苯":           "Paraxileno",
 	"对比 %s":          "Comparar %s",
 	"导入 CSV":         "Importar CSV",
