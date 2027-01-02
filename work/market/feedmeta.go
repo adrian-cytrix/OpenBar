@@ -56,6 +56,8 @@ func FeedMetaOf(id string) FeedMeta {
 		return FeedMeta{Source: "DSE Intelligence (dsebd.org)", Days: true}
 	case IsPSE(id):
 		return FeedMeta{Source: "DragonFi", Days: true}
+	case IsTreasury(id):
+		return FeedMeta{Source: "FRED", Days: true}
 	}
 	ex, _ := ExchangeOf(id)
 	return FeedMeta{Source: ex.Name}
