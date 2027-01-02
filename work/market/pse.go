@@ -118,7 +118,14 @@ func (p PSE) ask(ctx context.Context, in Instrument, from time.Time) ([]Bar, err
 	if !from.IsZero() {
 		q.Set("fromTime", fmt.Sprint(from.Unix()))
 	}
-	body, err := get(ctx, p.HTTP, cmp.Or(p.Base, pseBase)+"?"+q.Encode())
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cmp.Or(p.Base, pseBase)+"?"+q.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	// By its own name, not as the browser send would pass it off as.
+	req.Header.Set("User-Agent", "OpenBar")
+	req.Header.Set("Accept", "application/json")
+	body, err := send(p.HTTP, req)
 	if err != nil {
 		return nil, fmt.Errorf("pse %s: %w", in.Code, err)
 	}
